@@ -53,6 +53,49 @@ const nextConfig: NextConfig = {
         source: "/prompts.:format(csv|json)",
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
+      // Let the Vercel CDN cache public pages despite Next.js forcing
+      // `Cache-Control: private, no-cache` on dynamic (i18n/session) pages.
+      // Short fresh window + long stale-while-revalidate keeps crawler
+      // traffic off the functions while content stays near-current.
+      {
+        source: "/prompts/:id",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/prompts",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+        ],
+      },
     ];
   },
   // Redirects
