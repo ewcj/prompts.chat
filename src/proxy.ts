@@ -30,11 +30,61 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-pathname", pathname);
   requestHeaders.set("x-search", request.nextUrl.search);
 
-  return NextResponse.next({
+  const response = NextResponse.next({
     request: {
       headers: requestHeaders,
     },
   });
+
+  // CDN-cache public pages for anonymous crawler traffic. Search engines
+  // crawl thousands of prompt pages; without this every hit runs a full
+  // server render plus database queries. Logged-in requests (session
+  // cookie present) and human browsers are never shared-cached.
+  if (request.method === "GET" && isCacheablePublicPath(pathname) && !hasSessionCookie(request)) {
+    const ua = request.headers.get("user-agent") ?? "";
+    if (CRAWLER_UA.test(ua)) {
+      response.headers.set(
+        "Cache-Control",
+        "public, s-maxage=3600, stale-while-revalidate=86400"
+      );
+    }
+  }
+
+  return response;
+}
+
+const CRAWLER_UA =
+  /(bot|crawler|spider|slurp|mediapartners|facebookexternalhit|bingpreview|duckduckgo|baiduspider|yandex|sogou|exabot|ia_archiver|gptbot|chatgpt-user|claudebot|claude-web|anthropic|ccbot|bytespider|amazonbot|applebot|meta-externalagent|perplexitybot|youbot|cohere-ai|diffbot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot)/i;
+
+const SESSION_COOKIES = [
+  "authjs.session-token",
+  "__Secure-authjs.session-token",
+  "next-auth.session-token",
+  "__Secure-next-auth.session-token",
+];
+
+function hasSessionCookie(request: NextRequest): boolean {
+  return SESSION_COOKIES.some((name) => request.cookies.has(name));
+}
+
+function isCacheablePublicPath(pathname: string): boolean {
+  if (pathname === "/" || pathname === "/prompts.json" || pathname === "/prompts.csv") {
+    return true;
+  }
+  if (
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/feed")
+  ) {
+    return false;
+  }
+  if (/\/(edit|new|changes)(\/|$)/.test(pathname)) {
+    return false;
+  }
+  return true;
 }
 
 export const config = {

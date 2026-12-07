@@ -7,7 +7,7 @@ import { getBotTeamUrl, getBotUrl, getClassifierUrl, getPromptUrl } from "@/lib/
 import { getBaseUrl, toSitemapImageUrl } from "@/lib/seo";
 
 // Revalidate every 5 minutes so new prompts reach crawlers quickly
-export const revalidate = 300;
+export const revalidate = 3600;
 
 // A single sitemap file may hold at most 50,000 URLs. Split this file with
 // `generateSitemaps` once the number of public prompts gets close to the cap.
