@@ -52,7 +52,9 @@ export default getRequestConfig(async () => {
       locale = detected;
       detectedFromBrowser = true;
     } else {
-      locale = defaultLocale;
+      // Site default is zh; src/proxy.ts mirrors this resolution to split
+      // CDN cache entries per locale, so keep the two in sync.
+      locale = "zh";
     }
   }
   

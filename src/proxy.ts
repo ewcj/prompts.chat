@@ -1,4 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
+import { LOCALE_COOKIE, supportedLocales } from "@/lib/i18n/config";
+
+// The CDN cache key does not include Accept-Language or cookies, and
+// Next.js overwrites Vary on page responses, so per-language cache entries
+// cannot be separated with Vary. Instead, non-default locales are rewritten
+// to carry a `__l` query parameter, which puts them in their own CDN cache
+// entry. The default locale (zh) keeps clean URLs. Locale resolution here
+// must mirror src/i18n/request.ts.
+const CACHE_DEFAULT_LOCALE = "zh";
+
+function resolveLocale(request: NextRequest): string {
+  const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
+  if (cookieLocale && supportedLocales.includes(cookieLocale)) {
+    return cookieLocale;
+  }
+  const acceptLanguage = request.headers.get("accept-language");
+  if (acceptLanguage) {
+    const candidates = acceptLanguage
+      .split(",")
+      .map((part) => {
+        const [lang, qPart] = part.trim().split(";");
+        const q = qPart ? parseFloat(qPart.split("=")[1]) : 1;
+        return { lang: lang.trim().toLowerCase(), q };
+      })
+      .sort((a, b) => b.q - a.q);
+    for (const { lang } of candidates) {
+      const base = lang.split("-")[0];
+      if (supportedLocales.includes(base)) return base;
+      if (supportedLocales.includes(lang)) return lang;
+    }
+  }
+  return CACHE_DEFAULT_LOCALE;
+}
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -33,6 +66,21 @@ export function proxy(request: NextRequest) {
   // CDN caching for public pages is configured in next.config.ts headers()
   // (Vercel-CDN-Cache-Control); headers set here do not survive Next.js
   // page rendering, so they are not set in the proxy.
+  const locale = resolveLocale(request);
+  if (
+    locale !== CACHE_DEFAULT_LOCALE &&
+    request.method === "GET" &&
+    !pathname.startsWith("/api/")
+  ) {
+    const url = request.nextUrl.clone();
+    if (url.searchParams.get("__l") !== locale) {
+      url.searchParams.set("__l", locale);
+      return NextResponse.rewrite(url, {
+        request: { headers: requestHeaders },
+      });
+    }
+  }
+
   return NextResponse.next({
     request: {
       headers: requestHeaders,
