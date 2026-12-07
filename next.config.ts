@@ -68,9 +68,8 @@ const nextConfig: NextConfig = {
             key: "CDN-Cache-Control",
             value: "public, s-maxage=120, stale-while-revalidate=86400",
           },
-          // UI language is detected from Accept-Language, so the CDN must
-          // keep a separate cache entry per language.
-          { key: "Vary", value: "Accept-Language" },
+          // Per-language cache separation is handled by the __l rewrite in
+          // src/proxy.ts; Vary set here is overwritten by Next.js.
         ],
       },
       {
