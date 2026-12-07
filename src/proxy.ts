@@ -36,25 +36,40 @@ export function proxy(request: NextRequest) {
     },
   });
 
-  // CDN-cache public pages for anonymous crawler traffic. Search engines
-  // crawl thousands of prompt pages; without this every hit runs a full
-  // server render plus database queries. Logged-in requests (session
-  // cookie present) and human browsers are never shared-cached.
-  if (request.method === "GET" && isCacheablePublicPath(pathname) && !hasSessionCookie(request)) {
-    const ua = request.headers.get("user-agent") ?? "";
-    if (CRAWLER_UA.test(ua)) {
+  // CDN-cache public pages for anonymous traffic. Search engines crawl
+  // thousands of prompt pages; without this every hit runs a full server
+  // render. Next.js forces `Cache-Control: private, no-cache` on dynamic
+  // pages, so use Vercel-CDN-Cache-Control, which the Vercel edge honors
+  // separately. `Vary: Cookie` keeps logged-in renders in their own cache
+  // entries; requests carrying a session cookie get no CDN cache headers
+  // and always render fresh.
+  if (request.method === "GET" && !hasSessionCookie(request)) {
+    if (isCacheablePublicPath(pathname)) {
       response.headers.set(
-        "Cache-Control",
-        "public, s-maxage=3600, stale-while-revalidate=86400"
+        "Vercel-CDN-Cache-Control",
+        "public, s-maxage=600, stale-while-revalidate=86400"
       );
+      response.headers.append("Vary", "Cookie");
+    } else if (isCacheablePublicApi(pathname)) {
+      response.headers.set(
+        "Vercel-CDN-Cache-Control",
+        "public, s-maxage=300, stale-while-revalidate=3600"
+      );
+      response.headers.append("Vary", "Cookie");
     }
   }
 
   return response;
 }
 
-const CRAWLER_UA =
-  /(bot|crawler|spider|slurp|mediapartners|facebookexternalhit|bingpreview|duckduckgo|baiduspider|yandex|sogou|exabot|ia_archiver|gptbot|chatgpt-user|claudebot|claude-web|anthropic|ccbot|bytespider|amazonbot|applebot|meta-externalagent|perplexitybot|youbot|cohere-ai|diffbot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot)/i;
+function isCacheablePublicApi(pathname: string): boolean {
+  return (
+    pathname === "/api/prompts" ||
+    /^\/api\/prompts\/[^/]+$/.test(pathname) ||
+    pathname === "/api/categories" ||
+    pathname === "/api/tags"
+  );
+}
 
 const SESSION_COOKIES = [
   "authjs.session-token",
