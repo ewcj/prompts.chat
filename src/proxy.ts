@@ -30,76 +30,14 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-pathname", pathname);
   requestHeaders.set("x-search", request.nextUrl.search);
 
-  const response = NextResponse.next({
+  // CDN caching for public pages is configured in next.config.ts headers()
+  // (Vercel-CDN-Cache-Control); headers set here do not survive Next.js
+  // page rendering, so they are not set in the proxy.
+  return NextResponse.next({
     request: {
       headers: requestHeaders,
     },
   });
-
-  // CDN-cache public pages for anonymous traffic. Search engines crawl
-  // thousands of prompt pages; without this every hit runs a full server
-  // render. Next.js forces `Cache-Control: private, no-cache` on dynamic
-  // pages, so use Vercel-CDN-Cache-Control, which the Vercel edge honors
-  // separately. `Vary: Cookie` keeps logged-in renders in their own cache
-  // entries; requests carrying a session cookie get no CDN cache headers
-  // and always render fresh.
-  if (request.method === "GET" && !hasSessionCookie(request)) {
-    if (isCacheablePublicPath(pathname)) {
-      response.headers.set(
-        "Vercel-CDN-Cache-Control",
-        "public, s-maxage=600, stale-while-revalidate=86400"
-      );
-      response.headers.append("Vary", "Cookie");
-    } else if (isCacheablePublicApi(pathname)) {
-      response.headers.set(
-        "Vercel-CDN-Cache-Control",
-        "public, s-maxage=300, stale-while-revalidate=3600"
-      );
-      response.headers.append("Vary", "Cookie");
-    }
-  }
-
-  return response;
-}
-
-function isCacheablePublicApi(pathname: string): boolean {
-  return (
-    pathname === "/api/prompts" ||
-    /^\/api\/prompts\/[^/]+$/.test(pathname) ||
-    pathname === "/api/categories" ||
-    pathname === "/api/tags"
-  );
-}
-
-const SESSION_COOKIES = [
-  "authjs.session-token",
-  "__Secure-authjs.session-token",
-  "next-auth.session-token",
-  "__Secure-next-auth.session-token",
-];
-
-function hasSessionCookie(request: NextRequest): boolean {
-  return SESSION_COOKIES.some((name) => request.cookies.has(name));
-}
-
-function isCacheablePublicPath(pathname: string): boolean {
-  if (pathname === "/" || pathname === "/prompts.json" || pathname === "/prompts.csv") {
-    return true;
-  }
-  if (
-    pathname.startsWith("/api/") ||
-    pathname.startsWith("/admin") ||
-    pathname.startsWith("/settings") ||
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/register") ||
-    pathname.startsWith("/feed")
-  ) {
-    return false;
-  }
-  if (/\/(edit|new|changes)(\/|$)/.test(pathname)) {
-    return false;
-  }
-  return true;
 }
 
 export const config = {

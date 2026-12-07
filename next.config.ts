@@ -68,6 +68,9 @@ const nextConfig: NextConfig = {
             key: "CDN-Cache-Control",
             value: "public, s-maxage=120, stale-while-revalidate=86400",
           },
+          // UI language is detected from Accept-Language, so the CDN must
+          // keep a separate cache entry per language.
+          { key: "Vary", value: "Accept-Language" },
         ],
       },
       {
@@ -93,6 +96,58 @@ const nextConfig: NextConfig = {
           {
             key: "CDN-Cache-Control",
             value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/categories/:slug",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/tags/:slug",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/api/prompts",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=3600",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=3600",
+          },
+        ],
+      },
+      {
+        source: "/api/prompts/:id",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=3600",
+          },
+          {
+            key: "CDN-Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=3600",
           },
         ],
       },
